@@ -1,40 +1,27 @@
-
 import pandas as pd
 
-# Load cleaned dengue dataset
 df = pd.read_csv(
-    "outputs/karnataka_primary_eda_dataset.csv"
+    "outputs/karnataka_dengue_rainfall_analysis_dataset.csv"
 )
 
-# Convert date column
-df["metadata.recordDate"] = pd.to_datetime(
-    df["metadata.recordDate"],
-    errors="coerce",
-    utc=True
+coverage = (
+    df.groupby("District")
+    .agg(
+        matched_months=("Month", "nunique"),
+        total_dengue_cases=("monthly_dengue_cases", "sum"),
+        average_rainfall=("average_daily_rainfall_mm", "mean")
+    )
+    .reset_index()
 )
 
-df = df.dropna(subset=["metadata.recordDate"])
+coverage["missing_months"] = 90 - coverage["matched_months"]
 
-# Extract month
-df["month"] = (
-    df["metadata.recordDate"]
-    .dt.strftime("%Y-%m")
-)
+print("\n========== DISTRICT-WISE DATA COVERAGE ==========")
+print(coverage.to_string(index=False))
 
-# Count records and districts reporting each month
-monthly = df.groupby("month").agg(
-    district_date_records=("location.admin2.name", "count"),
-    districts_reporting=("location.admin2.name", "nunique"),
-    total_cases=("daily.positive.total", "sum")
-).reset_index()
-
-print("\n========== MONTHLY DENGUE COVERAGE ==========\n")
-print(monthly.to_string(index=False))
-
-# Save report
-monthly.to_csv(
-    "outputs/monthly_dengue_coverage_check.csv",
+coverage.to_csv(
+    "outputs/district_monthly_coverage.csv",
     index=False
 )
 
-print("\nReport saved successfully!")
+print("\nCoverage report saved successfully!")

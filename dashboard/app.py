@@ -33,6 +33,29 @@ div[data-testid="stPlotlyChart"]{background:rgba(14,25,45,.7);border:1px solid r
 hr{border-color:rgba(99,183,255,.15)}
 small,.muted{color:#8fa4c5}
 
+/* FINAL MODEL METRICS: bright, high-contrast cards */
+div[data-testid="stMetric"] {
+    background: linear-gradient(145deg, rgba(20,48,75,.98), rgba(13,31,55,.98));
+    border: 1px solid rgba(66,232,245,.42);
+    border-radius: 16px;
+    padding: 18px 20px;
+    box-shadow: 0 10px 28px rgba(0,0,0,.22);
+}
+div[data-testid="stMetricLabel"] p {
+    color: #a9d9f5 !important;
+    font-size: 13px !important;
+    font-weight: 700 !important;
+}
+div[data-testid="stMetricValue"] {
+    color: #55f0f5 !important;
+    font-family: 'Space Grotesk', sans-serif !important;
+    font-weight: 700 !important;
+}
+div[data-testid="stMetricValue"] * {
+    color: #55f0f5 !important;
+    -webkit-text-fill-color: #55f0f5 !important;
+}
+
 /* DISTRICT SELECTBOX: dark text on its light selected-value surface */
 [data-testid="stSidebar"] [data-testid="stSelectbox"] [data-baseweb="select"] > div {
     background: #ffffff !important;
@@ -81,6 +104,7 @@ try:
     performance=load_csv('forecasting_model_performance.csv')
     rainfall=load_csv('karnataka_monthly_rainfall.csv',False)
     correlations=load_csv('validated_district_correlations.csv',False)
+    final_model_comparison=load_csv('final_model_comparison.csv',False)
 except Exception as e:
     st.error(f'Data loading issue: {e}')
     st.stop()
@@ -255,23 +279,146 @@ elif page=='Rainfall Signals':
     else: st.warning('Validated district correlation output is not available.')
 
 elif page=='Forecast Lab':
-    hero('MODEL EVALUATION WORKSPACE','Forecast Lab','Inspect the saved model evaluation and prediction outputs. No models are retrained here.')
-    a,b=st.columns([1,1.5])
-    with a:
-        st.markdown('### Model performance')
-        st.dataframe(performance,use_container_width=True,hide_index=True)
-        best=performance.loc[performance['MAE'].idxmin()] if {'MAE','Model'}.issubset(performance.columns) and not performance.empty else None
-        if best is not None:
-            st.markdown(f'<div class="panel"><div class="section-kicker">LOWEST MAE IN SAVED EVALUATION</div><h3>{best["Model"]}</h3><span class="muted">MAE: {float(best["MAE"]):,.2f}</span></div>',unsafe_allow_html=True)
-    with b:
-        st.markdown('### Actual vs saved predictions')
-        p=predictions.copy()
-        cols=[c for c in ['actual_cases','baseline_prediction','model_a_prediction','model_b_prediction'] if c in p.columns]
-        long=p.melt(id_vars='month',value_vars=cols,var_name='series',value_name='cases')
-        fig=px.line(long,x='month',y='cases',color='series',markers=True,labels={'month':'Month','cases':'Cases','series':'Series'},color_discrete_sequence=['#42e8f5','#9b8cff','#38d9bd','#ffbd69'])
-        st.plotly_chart(chart_layout(fig,400),width='stretch')
-    st.dataframe(predictions,use_container_width=True,hide_index=True)
-    st.warning('The saved evaluation uses a small test period. Treat these outputs as an experimental comparison, not a reliable live outbreak warning.')
+    
+    hero('MODEL EVALUATION WORKSPACE','Forecast Lab','Explore actual dengue cases against predictions from the selected district-wise Random Forest model.')
+
+    forecast_data = pd.read_csv(OUT / 'district_forecasting_predictions.csv')
+    forecast_data['Month'] = pd.to_datetime(forecast_data['Month'])
+
+    districts = ['All Karnataka'] + sorted(forecast_data['District'].dropna().unique().tolist())
+    selected_district = st.selectbox('Select district', districts)
+
+    if selected_district == 'All Karnataka':
+        chart_data = forecast_data.groupby('Month', as_index=False)[
+            ['Actual_cases', 'Predicted_cases', 'Baseline_predictions']
+        ].sum()
+        st.caption('Showing combined monthly cases across all districts.')
+    else:
+        chart_data = forecast_data[
+            forecast_data['District'] == selected_district
+        ].sort_values('Month')
+        st.caption(f'Showing forecast results for {selected_district}.')
+
+    st.markdown('### Actual vs predicted dengue cases')
+
+    long_data = chart_data.melt(
+        id_vars='Month',
+        value_vars=['Actual_cases', 'Predicted_cases', 'Baseline_predictions'],
+        var_name='Series',
+        value_name='Cases'
+    )
+
+    long_data['Series'] = long_data['Series'].replace({
+        'Actual_cases': 'Actual Cases',
+        'Predicted_cases': 'Random Forest Prediction',
+        'Baseline_predictions': 'Baseline Prediction'
+    })
+
+    fig = px.line(
+        long_data,
+        x='Month',
+        y='Cases',
+        color='Series',
+        markers=True,
+        labels={'Month': 'Month', 'Cases': 'Dengue Cases', 'Series': 'Comparison'}
+    )
+
+    st.plotly_chart(chart_layout(fig, 400), width='stretch')
+
+    st.markdown('### Final Model Performance')
+
+    if not final_model_comparison.empty:
+
+        comparison = final_model_comparison.copy()
+
+        comparison['R2'] = pd.to_numeric(
+            comparison['R2'], errors='coerce'
+        )
+
+        comparison['MAE'] = pd.to_numeric(
+            comparison['MAE'], errors='coerce'
+        )
+
+        comparison['RMSE'] = pd.to_numeric(
+            comparison['RMSE'], errors='coerce'
+        )
+
+        best_mae = comparison.loc[comparison['MAE'].idxmin()]
+        best_rmse = comparison.loc[comparison['RMSE'].idxmin()]
+        best_r2 = comparison.loc[comparison['R2'].idxmax()]
+
+        metric1, metric2, metric3 = st.columns(3)
+
+        with metric1:
+            st.metric(
+                'Best MAE',
+                f"{best_mae['MAE']:.3f}",
+                help=f"Best model: {best_mae['Model']}"
+            )
+
+        with metric2:
+            st.metric(
+                'Best RMSE',
+                f"{best_rmse['RMSE']:.3f}",
+                help=f"Best model: {best_rmse['Model']}"
+            )
+
+        with metric3:
+            st.metric(
+                'Best R² Score',
+                f"{best_r2['R2']:.3f}",
+                help=f"Best model: {best_r2['Model']}"
+            )
+
+        st.markdown('#### Four-model comparison')
+
+        st.dataframe(
+            comparison,
+            use_container_width=True,
+            hide_index=True
+        )
+
+        model_chart_data = comparison.melt(
+            id_vars='Model',
+            value_vars=['MAE', 'RMSE'],
+            var_name='Metric',
+            value_name='Error'
+        )
+
+        fig = px.bar(
+            model_chart_data,
+            x='Model',
+            y='Error',
+            color='Metric',
+            barmode='group',
+            text_auto='.2f',
+            labels={
+                'Model': 'Model',
+                'Error': 'Error (lower is better)'
+            }
+        )
+
+        st.plotly_chart(
+            chart_layout(fig, 380),
+            width='stretch'
+        )
+
+        st.caption(
+            'All four models were evaluated on the same 496 test records. '
+            'Lower MAE and RMSE are better; higher R² is better.'
+        )
+
+    else:
+        st.warning(
+            'Final model comparison file not found in the outputs folder.'
+        )
+
+    st.markdown('### Prediction records')
+    display_data = chart_data.copy()
+    display_data['Month'] = display_data['Month'].dt.strftime('%Y-%m')
+    st.dataframe(display_data, use_container_width=True, hide_index=True)
+
+    st.warning('These are experimental predictions based on historical data. They should not be treated as reliable live outbreak warnings.')
 
 elif page=='Data Explorer':
     hero('TRANSPARENT DATA ACCESS','Data Explorer','Filter, inspect and export the underlying combined dengue-rainfall records.')

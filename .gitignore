@@ -11,3 +11,19 @@ venv/
 
 # Jupyter temporary files
 .ipynb_checkpoints/
+# React frontend generated files
+web/node_modules/
+web/dist/
+web/tsconfig.tsbuildinfo
+
+# Python and test cache
+.pytest_cache/
+__pycache__/
+*.pyc
+
+# Generated or temporary files
+repomix-output.xml
+
+# Local backup files
+dashboard/app_backup.py
+dashboard/app_old.py
