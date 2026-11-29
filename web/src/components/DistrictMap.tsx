@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react';
 import L, { type Layer, type PathOptions } from 'leaflet';
-import { GeoJSON, MapContainer, TileLayer, useMap } from 'react-leaflet';
+import { GeoJSON, MapContainer, useMap } from 'react-leaflet';
 import type { DistrictGeoFeature, DistrictGeoJsonCollection } from '../types/api';
 import { formatNumber } from '../utils/format';
 
@@ -123,10 +123,9 @@ export function DistrictMap({
           scrollWheelZoom={true}
           className="h-full w-full"
         >
-          <TileLayer
-            attribution='&copy; <a href="https://carto.com/">CARTO</a>'
-            url="https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png"
-          />
+         
+         
+
           <GeoJSON
             key={featureKey}
             data={geojson as GeoJSON.GeoJsonObject}
