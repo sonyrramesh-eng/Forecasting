@@ -1,10 +1,9 @@
-import os
-from __future__ import annotations
 
 from __future__ import annotations
 
 import os
 from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
@@ -48,14 +47,25 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+frontend_origins = [
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "http://localhost:4173",
+    "http://127.0.0.1:4173",
+]
+
+deployed_origins = os.getenv("FRONTEND_URL", "")
+
+if deployed_origins:
+    frontend_origins.extend(
+        origin.strip()
+        for origin in deployed_origins.split(",")
+        if origin.strip()
+    )
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-        "http://localhost:4173",
-        "http://127.0.0.1:4173",
-    ],
+    allow_origins=frontend_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -146,13 +156,14 @@ def read_records(
     sort: str = Query(default="date"),
     sort_dir: str = Query(default="desc"),
 ) -> dict:
-    # Accept either `sort=col:dir` or separate `sort` + `sort_dir`
     sort_col = sort
     direction = sort_dir
+
     if ":" in sort:
         parts = sort.split(":", 1)
         sort_col = parts[0]
         direction = parts[1] or sort_dir
+
     return get_records(
         get_cached_store(),
         district=district,
@@ -180,8 +191,11 @@ def export_records(
         end=end,
         q=q,
     )
+
     return Response(
         content=csv_bytes,
         media_type="text/csv; charset=utf-8",
-        headers={"Content-Disposition": 'attachment; filename="denguewatch_filtered_data.csv"'},
+        headers={
+            "Content-Disposition": 'attachment; filename="denguewatch_filtered_data.csv"'
+        },
     )
