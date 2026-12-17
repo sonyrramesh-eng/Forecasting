@@ -1,3 +1,4 @@
+
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import type {
   DistrictDailyPoint,
@@ -11,6 +12,9 @@ import type {
   TrendsResponse,
 } from '../types/api';
 
+// Deployed Render backend URL
+const API_BASE_URL = 'https://denguewatch-api-w031.onrender.com';
+
 function buildQuery(params: Record<string, string | number | undefined | null>): string {
   const sp = new URLSearchParams();
   Object.entries(params).forEach(([k, v]) => {
@@ -23,7 +27,8 @@ function buildQuery(params: Record<string, string | number | undefined | null>):
 }
 
 async function fetchJson<T>(url: string): Promise<T> {
-  const res = await fetch(url);
+  const res = await fetch(`${API_BASE_URL}${url}`);
+
   if (!res.ok) {
     let detail = `Request failed with status ${res.status}`;
     try {
@@ -34,6 +39,7 @@ async function fetchJson<T>(url: string): Promise<T> {
     }
     throw new Error(detail);
   }
+
   return (await res.json()) as T;
 }
 
@@ -146,6 +152,16 @@ export function useRecordsQuery(params: RecordsQueryParams) {
   });
 }
 
-export function getRecordsExportUrl(district: string, start: string, end: string, q: string): string {
-  return `/api/records/export.csv${buildQuery({ district, start, end, q })}`;
+export function getRecordsExportUrl(
+  district: string,
+  start: string,
+  end: string,
+  q: string,
+): string {
+  return `${API_BASE_URL}/api/records/export.csv${buildQuery({
+    district,
+    start,
+    end,
+    q,
+  })}`;
 }
